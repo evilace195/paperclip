@@ -2872,6 +2872,17 @@ describe("OnboardingWizard restore-gate (stale localStorage across accounts)", (
       await act(async () => root.unmount());
     });
 
+    it.each(["claude_local", "codex_local"])("clears incompatible Claude model when choosing OpenAI from %s", async (adapterType) => {
+      mockAdapterBuild.buildAdapterConfig.mockImplementation(values => ({ model: values?.model }));
+      const { root } = await openStep4({ adapterType, model: "claude-opus-5-5", credentialMode: "subscription" });
+      await pickSource(/OpenAI/);
+      expect(JSON.parse(window.localStorage.getItem(ONBOARDING_STORAGE_KEY)!).model).toBe("");
+      const saves = mockAgentsApi.update.mock.calls.filter(([, body]) => body.adapterConfig);
+      expect(saves.length).toBeGreaterThan(0);
+      for (const [, body] of saves) expect(body.adapterConfig?.model).not.toBe("claude-opus-5-5");
+      await act(async () => root.unmount());
+    });
+
     it("saves chosen model settings on the setup record before hiring", async () => {
       mockAdapterBuild.buildAdapterConfig.mockImplementation(values => ({ model: values?.model }));
       const { root } = await openStep4({ adapterType: "codex_local", model: "gpt-5.4" });
