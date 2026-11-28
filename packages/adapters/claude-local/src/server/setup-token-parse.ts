@@ -463,7 +463,24 @@ const FULL_TOKEN_RE = /^sk-ant-oat01-[A-Za-z0-9_-]{20,}$/;
 function singleAnchorIndex(lines: string[], anchor: string): number | null {
   let found: number | null = null;
   for (let i = 0; i < lines.length; i += 1) {
-    if (lines[i].trim() !== anchor) continue;
+    // Claude 2.1.325 renders the actual server-issued lifetime, which can be
+    // shorter than one year. Terminal cursor spacing may also add whitespace.
+    const line = lines[i].trim().replace(/\s+/g, " ");
+    let matches = anchor === SETUP_TOKEN_BEFORE_ANCHOR
+      ? /^Your OAuth token \(valid for (?:1 year|less than a day|[1-9][0-9]{0,4} days?)\):$/.test(line)
+      : line === anchor;
+    if (!matches && anchor === SETUP_TOKEN_AFTER_ANCHOR) {
+      // Ink wraps the notice independently from the token. Join only adjacent
+      // rows that remain a prefix of the exact closing notice (at most four).
+      let joined = line;
+      for (let j = i + 1; j < Math.min(lines.length, i + 4) && anchor.startsWith(joined); j += 1) {
+        const next = lines[j].trim().replace(/\s+/g, " ");
+        if (!next) break;
+        joined += ` ${next}`;
+        if (joined === anchor) { matches = true; break; }
+      }
+    }
+    if (!matches) continue;
     if (found !== null) return null;
     found = i;
   }

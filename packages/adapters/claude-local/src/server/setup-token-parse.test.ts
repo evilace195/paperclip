@@ -505,6 +505,34 @@ function successScreen(body: string[]): string {
 }
 
 describe("parseSetupTokenCredential", () => {
+  it.each([24, 38, 50])("reads the closing success anchor wrapped at column %i", (width) => {
+    const words = SETUP_TOKEN_AFTER_ANCHOR.split(" ");
+    const rows: string[] = [""];
+    for (const word of words) {
+      if (rows[rows.length - 1].length + word.length + 1 > width) rows.push(word);
+      else rows[rows.length - 1] += `${rows[rows.length - 1] ? " " : ""}${word}`;
+    }
+    const text = successScreen([TOKEN_FRAGMENT_A, TOKEN_FRAGMENT_B]).replace(SETUP_TOKEN_AFTER_ANCHOR, rows.join("\n"));
+    expect(parseSetupTokenCredential(text)).toBe(FULL_TOKEN);
+  });
+
+  it.each(["30 days", "1 day", "less than a day", "364 days"])("accepts the CLI's %s token lifetime", (lifetime) => {
+    const text = successScreen([FULL_TOKEN]).replace(SETUP_TOKEN_BEFORE_ANCHOR, `Your OAuth token (valid for ${lifetime}):`);
+    expect(parseSetupTokenCredential(text)).toBe(FULL_TOKEN);
+  });
+
+  it("accepts terminal spacing in the fixed success anchors", () => {
+    const text = successScreen([FULL_TOKEN])
+      .replace(SETUP_TOKEN_BEFORE_ANCHOR, "Your OAuth token (valid for  1 year):")
+      .replace(SETUP_TOKEN_AFTER_ANCHOR, "Store this token securely.  You won't be able to see it again.");
+    expect(parseSetupTokenCredential(text)).toBe(FULL_TOKEN);
+  });
+
+  it("rejects unrecognized token-lifetime text", () => {
+    const text = successScreen([FULL_TOKEN]).replace(SETUP_TOKEN_BEFORE_ANCHOR, "Your OAuth token (valid for arbitrary text):");
+    expect(parseSetupTokenCredential(text)).toBeNull();
+  });
+
   it("returns the de-wrapped token from the exact success record once", () => {
     const text = successScreen([TOKEN_FRAGMENT_A, TOKEN_FRAGMENT_B]);
     expect(parseSetupTokenCredential(text)).toBe(FULL_TOKEN);
